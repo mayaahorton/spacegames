@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="referrer" content="no-referrer">
+<title>True or plausible? An astrophysics quiz</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef1f8;--card:#fff;--ink:#17204a;--soft:#525b80;--line:#c5cbe0;--good:#0b6e53;--bad:#a8264a}
+@media (prefers-color-scheme:dark){:root{--bg:#10163a;--card:#19214d;--ink:#eef0ff;--soft:#b3bae0;--line:#3a447a;--good:#6fe0b8;--bad:#ff94ad}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.05rem/1.55 system-ui,sans-serif}
+main{max-width:52rem;margin:auto;padding:2rem 1rem 3rem}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;line-height:1.2;margin:0 0 .5rem}
+h1{font-size:clamp(2rem,6vw,3rem)}
+p{margin:.5rem 0 1rem}
+.soft{color:var(--soft)}
+#spectrum{display:flex;height:2.5rem;margin:1.5rem 0;border-radius:4px;overflow:hidden;background:linear-gradient(90deg,#5b2a9d,#2458d6,#13a3a8,#4caf50,#e8c930,#ee7b22,#c92a2a)}
+#spectrum i{flex:1;position:relative}
+#spectrum i.done::after{content:"";position:absolute;top:0;bottom:0;left:45%;width:4px;background:#080b1c}
+#spectrum i.wrong::after{width:12px;left:calc(50% - 6px);opacity:.75}
+.pair{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr))}
+button{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:8px;cursor:pointer}
+button:focus-visible{outline:3px solid #7c8cff;outline-offset:3px}
+.choice{padding:1.25rem;text-align:left;font-family:Georgia,serif;font-size:1.15rem}
+.choice:hover:enabled{border-color:var(--ink)}
+.choice:disabled{cursor:default}
+.choice b{display:block;font:600 .9rem system-ui,sans-serif;margin-top:.75rem}
+.right{border-color:var(--good)}.right b{color:var(--good)}
+.miss{border-color:var(--bad)}.miss b{color:var(--bad)}
+.go{padding:.7rem 1.4rem;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+li{margin-bottom:1rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Which one is true?</h1>
+<p class="soft">Each pair has one accurate astrophysics statement and one wrong one. All were written by AI. Pick the accurate one.</p>
+<div id="spectrum" aria-hidden="true"></div>
+<div id="app" aria-live="polite"><noscript>This quiz needs JavaScript.</noscript></div>
+<p class="soft"><small>This page sets no cookies and saves nothing. Reloading clears your score.</small></p>
+</main>
+<script>
+// Each entry: [accurate, wrong, explanation]
+const PAIRS = [
+["The Sun produces most of its energy through the proton–proton chain.","The Sun produces most of its energy through the carbon–nitrogen–oxygen cycle.","The CNO cycle dominates in stars somewhat more massive than the Sun."],
+["A blue star has a hotter surface than a red star.","A red star has a hotter surface than a blue star.","Hotter surfaces emit more of their light at shorter, bluer wavelengths."],
+["A white dwarf is held up mainly by electron degeneracy pressure.","A white dwarf is held up mainly by ongoing hydrogen fusion in its core.","White dwarfs are stellar remnants with no sustained core fusion."],
+["A light-year measures the distance light travels in one year.","A light-year measures the time light takes to cross a galaxy.","It is a distance: about 9.46 trillion kilometres."],
+["The cosmic microwave background was released about 380,000 years after the Big Bang.","The cosmic microwave background was released about 3 billion years after the Big Bang.","It dates from when the universe cooled enough for neutral atoms to form and light to travel freely."],
+["In general, more distant galaxies are receding from us faster.","In general, more distant galaxies are receding from us more slowly.","This is the Hubble–Lemaître law, evidence for an expanding universe."],
+["A Type Ia supernova is the thermonuclear explosion of a white dwarf.","A Type Ia supernova is the core collapse of a very massive star.","Core collapse produces Type II, Ib and Ic supernovae."],
+["If a black hole of equal mass replaced the Sun, Earth’s orbit would barely change.","If a black hole of equal mass replaced the Sun, Earth would quickly spiral into it.","At Earth’s distance, gravity depends on the mass, which would be the same."],
+["More massive main-sequence stars usually have shorter lifetimes.","More massive main-sequence stars usually have longer lifetimes.","They have more fuel but burn through it far faster."],
+["Outer regions of many spiral galaxies rotate faster than their visible matter can explain.","Outer regions of many spiral galaxies rotate more slowly than their visible matter can explain.","These flat rotation curves are key evidence for dark matter."],
+["Pulsars are rotating, magnetised neutron stars that emit beams of radiation.","Pulsars are expanding and contracting red giants that emit beams of radiation.","We see a pulse each time a beam sweeps past Earth."],
+["Fusing iron into heavier elements absorbs more energy than it releases.","Fusing iron into heavier elements releases more energy than it absorbs.","This is why an iron core cannot support a massive star."]
+];
+
+const app = document.getElementById("app");
+const bar = document.getElementById("spectrum");
+let order, at, score, review;
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+
+function start(){
+  order = shuffle([...PAIRS]); at = 0; score = 0; review = [];
+  bar.replaceChildren(...order.map(() => el("i")));
+  show();
+}
+
+function show(){
+  const [good,bad,why] = order[at];
+  const title = el("h2",`Pair ${at+1} of ${order.length}`);
+  title.tabIndex = -1;
+  const pair = el("div","","pair");
+  const buttons = shuffle([good,bad]).map(text => {
+    const b = el("button",text,"choice");
+    b.onclick = () => {
+      const correct = text === good;
+      if (correct) score++; else review.push([good,why]);
+      bar.children[at].className = correct ? "done" : "done wrong";
+      buttons.forEach(x => {
+        x.disabled = true;
+        const isGood = x.dataset.text === good;
+        if (isGood) { x.classList.add("right"); x.append(el("b", x === b ? "✓ Your pick: accurate" : "✓ This is the accurate one")); }
+        else if (x === b) { x.classList.add("miss"); x.append(el("b","✗ Your pick: wrong")); }
+      });
+      const next = el("button", at+1 < order.length ? "Next pair" : "See my score", "go");
+      next.onclick = () => { at++; at < order.length ? show() : finish(); };
+      app.append(el("p", (correct ? "Correct. " : "Not quite. ") + why), next);
+      next.focus();
+    };
+    b.dataset.text = text;
+    return b;
+  });
+  pair.append(...buttons);
+  app.replaceChildren(title,pair);
+  if (at) title.focus();
+}
+
+function finish(){
+  const title = el("h2",`You scored ${score} out of ${order.length}`);
+  title.tabIndex = -1;
+  app.replaceChildren(title);
+  if (review.length) {
+    const list = el("ul");
+    review.forEach(([good,why]) => { const li = el("li",good); li.append(el("div",why,"soft")); list.append(li); });
+    app.append(el("p","The ones to revisit:"), list);
+  } else app.append(el("p","You got every pair right."));
+  const again = el("button","Play again","go");
+  again.onclick = start;
+  app.append(again);
+  title.focus();
+}
+
+start();
+</script>
+</body>
+</html>
